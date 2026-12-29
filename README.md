@@ -1,8 +1,5 @@
 # AiUtils C# SDK
 
-> **Build v1.0.0** — download `AiUtils.Sdk.1.0.0.nupkg` from the [GitHub Release](https://github.com/Elidia-Technology/aiutils-sdk-csharp/releases/tag/v1.0.0). Registry publishing (NuGet) is planned for a later stage.
-
-
 .NET client for the [AiUtils Developer API](https://developer.aiutils.io). Zero external NuGet dependencies — built on `System.Net.Http` and `System.Text.Json`.
 
 ## Install
@@ -17,16 +14,20 @@ Requires .NET 6.0+.
 
 ```csharp
 using AiUtils.Sdk;
+using AiUtils.Sdk.Models;
 
 using var client = new AiUtilsClient("ak-dev-YOUR_KEY");
 
-var response = await client.Chat.CreateAsync(new Dictionary<string, object?>
+var response = await client.Chat.CreateAsync(new ChatRequest
 {
-    ["model"] = "gpt-4o",
-    ["messages"] = new[] { new Dictionary<string, string> { ["role"] = "user", ["content"] = "Hello!" } }
+    Model = "gpt-4o",
+    Messages = new List<ChatMessage>
+    {
+        new() { Role = "user", Content = "Hello!" }
+    }
 });
 
-Console.WriteLine(response["choices"]);
+Console.WriteLine(response.Choices[0].Message.Content);
 ```
 
 ## Configuration
@@ -64,13 +65,21 @@ using var client = new AiUtilsClient("ak-dev-YOUR_KEY", new AiUtilsOptions
 ### Chat
 
 ```csharp
-await foreach (var chunk in client.Chat.StreamAsync(new Dictionary<string, object?>
+using AiUtils.Sdk;
+using AiUtils.Sdk.Models;
+
+using var client = new AiUtilsClient("ak-dev-YOUR_KEY");
+
+await foreach (var chunk in client.Chat.StreamAsync(new ChatRequest
 {
-    ["model"] = "gpt-4o",
-    ["messages"] = new[] { new Dictionary<string, string> { ["role"] = "user", ["content"] = "Tell me a story" } }
+    Model = "gpt-4o",
+    Messages = new List<ChatMessage>
+    {
+        new() { Role = "user", Content = "Tell me a story" }
+    }
 }))
 {
-    Console.Write(chunk["choices"]);
+    Console.Write(chunk.Choices[0].Delta.Content);
 }
 ```
 
@@ -88,12 +97,27 @@ await foreach (var evt in client.Generations.StreamAsync("gen-abc123"))
 All API errors are typed:
 
 ```csharp
+using AiUtils.Sdk;
+using AiUtils.Sdk.Exceptions;
+using AiUtils.Sdk.Models;
+
+using var client = new AiUtilsClient("ak-dev-YOUR_KEY");
+
+var request = new ChatRequest
+{
+    Model = "gpt-4o",
+    Messages = new List<ChatMessage>
+    {
+        new() { Role = "user", Content = "Hello!" }
+    }
+};
+
 try
 {
-    var response = await client.Chat.CreateAsync(req);
+    var response = await client.Chat.CreateAsync(request);
 }
 catch (AuthenticationException)       { /* 401 — invalid or expired API key */ }
-catch (InsufficientDTException)       { /* 402 — not enough DT balance */ }
+catch (InsufficientDtException)       { /* 402 — not enough DT balance */ }
 catch (ForbiddenException)            { /* 403 — missing required scope */ }
 catch (RateLimitException e)          { /* 429 — rate limited; e.RetryAfter has the wait */ }
 catch (ProviderException)             { /* 502/503 — upstream provider issue */ }
@@ -107,8 +131,13 @@ Auto-retry on 429 and 5xx with exponential backoff is built in (default 2 retrie
 Wallet transactions and webhook deliveries support auto-pagination:
 
 ```csharp
-var allTxns = await client.Wallet.TransactionsAsync(autoPaginate: true);
-// allTxns contains ALL pages accumulated
+using AiUtils.Sdk;
+using AiUtils.Sdk.Models;
+
+using var client = new AiUtilsClient("ak-dev-YOUR_KEY");
+
+var allTxns = await client.Wallet.TransactionsAsync(new TransactionParams { AutoPaginate = true });
+// allTxns.Transactions contains ALL pages accumulated
 ```
 
 ## License

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AiUtils.Sdk</RootNamespace>
+    <AssemblyName>AiUtils.Sdk</AssemblyName>
+    <PackageId>AiUtils.Sdk</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>AiUtils.io</Authors>
+    <Description>Official C# SDK for the AiUtils Developer API.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="tests/**/*.cs" />
+  </ItemGroup>
+
+</Project>
