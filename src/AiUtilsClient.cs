@@ -68,6 +68,9 @@ public sealed class AiUtilsClient : IDisposable
     /// <summary>Audio transcription (speech-to-text).</summary>
     public Audio Audio { get; }
 
+    /// <summary>Quantum computing — backends, circuits and QUBO annealing.</summary>
+    public Quantum Quantum { get; }
+
     /// <summary>Creates a new AiUtils API client with default options.</summary>
     public AiUtilsClient(string apiKey) : this(apiKey, new AiUtilsOptions()) { }
 
@@ -95,6 +98,7 @@ public sealed class AiUtilsClient : IDisposable
         Vault = new Vault(_transport);
         Rag = new Rag(_transport);
         Audio = new Audio(_transport);
+        Quantum = new Quantum(_transport);
     }
 
     /// <inheritdoc />

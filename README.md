@@ -59,6 +59,7 @@ using var client = new AiUtilsClient("ak-dev-YOUR_KEY", new AiUtilsOptions
 | `Teams`         | `CreateAsync`, `ListAsync`, `GetAsync`, `AddMemberAsync`, `RemoveMemberAsync`, `AssignKeyAsync`, `ListKeysAsync` |
 | `Usage`         | `RequestsAsync`, `ByKeyAsync`, `AnalyticsDailyAsync`, `AnalyticsByModelAsync`, `AnalyticsByProviderAsync`, `AnalyticsTopEndpointsAsync` |
 | `Referrals`     | `StatusAsync`, `EnrollAsync`, `ClaimAsync` |
+| `Quantum`       | `BackendsAsync`, `SubmitCircuitAsync`, `GetCircuitAsync`, `AnnealAsync` |
 
 ## Streaming
 
@@ -139,6 +140,59 @@ using var client = new AiUtilsClient("ak-dev-YOUR_KEY");
 var allTxns = await client.Wallet.TransactionsAsync(new TransactionParams { AutoPaginate = true });
 // allTxns.Transactions contains ALL pages accumulated
 ```
+
+## Quantum
+
+Run quantum circuits and QUBO annealing on the DC API quantum surface.
+
+```csharp
+// List backends with real availability + billing model
+var backends = await client.Quantum.BackendsAsync();
+foreach (var b in backends.Backends)
+    Console.WriteLine($"{b.Name}: available={b.IsAvailable}, billing={b.CostModel?.Billing}");
+
+// Submit a circuit on a backend (default "local")
+var job = await client.Quantum.SubmitCircuitAsync(
+    gates: new List<QuantumGate>
+    {
+        new() { Type = "h", Targets = new List<int> { 0 } },
+        new() { Type = "cx", Targets = new List<int> { 0, 1 } },
+    },
+    numQubits: 2,
+    shots: 1024);
+Console.WriteLine(job.JobId); // "job_abc123"
+
+// Fetch the result (status, counts, dt_consumed)
+var result = await client.Quantum.GetCircuitAsync(job.JobId);
+Console.WriteLine(result.Status);               // "completed"
+Console.WriteLine(result.Result?.Counts["11"]); // observation count
+
+// Solve a QUBO on the local QAOA engine
+var solution = await client.Quantum.AnnealAsync(
+    qubo: new List<IReadOnlyList<double>>
+    {
+        new List<double> { -1, 2 },
+        new List<double> { 2, -1 },
+    },
+    p: 1,
+    topK: 1);
+```
+
+Gate shape is `{ "type": "<gate>", "targets": [<qubit>, ...] }`. Allowed types: `h`, `x`, `rx`,
+`ry`, `rz`, `cx`, `zz` — `rx`/`ry`/`rz`/`zz` also carry an `angle`; `cx`/`zz` take two targets
+`[control, target]`. Qubit 0 is the rightmost bit of a counts key.
+
+### Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/v1/quantum/backends` | List backends with availability + billing model |
+| POST | `/v1/quantum/circuits` | Submit a circuit |
+| GET | `/v1/quantum/circuits/{job_id}` | Fetch a circuit job (status, counts, `dt_consumed`) |
+| POST | `/v1/quantum/anneal` | Solve a QUBO on the local QAOA engine |
+
+`local` is free; `pennylane` and `braket` are paid per shot. `braket` is unavailable until AWS
+credentials are configured. A malformed gate returns HTTP 422; an unavailable backend returns 503.
 
 ## License
 

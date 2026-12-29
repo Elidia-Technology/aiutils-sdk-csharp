@@ -97,10 +97,10 @@ internal sealed class HttpTransport : IDisposable
 
         var statusCode = (int)response.StatusCode;
         var errorBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        var detail = ExtractErrorDetail(errorBody);
+        var (detail, code) = ExtractError(errorBody);
         var retryAfter = GetRetryAfter(response);
         response.Dispose();
-        throw ClassifyError(statusCode, detail, retryAfter);
+        throw ClassifyError(statusCode, detail, retryAfter, code);
     }
 
     /// <summary>Sends a multipart/form-data request (used for file uploads) and deserializes the JSON response.</summary>
@@ -116,9 +116,9 @@ internal sealed class HttpTransport : IDisposable
             {
                 var statusCode = (int)response.StatusCode;
                 var errorBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                var detail = ExtractErrorDetail(errorBody);
+                var (detail, code) = ExtractError(errorBody);
                 var retryAfter = GetRetryAfter(response);
-                throw ClassifyError(statusCode, detail, retryAfter);
+                throw ClassifyError(statusCode, detail, retryAfter, code);
             }
 
             var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -175,10 +175,10 @@ internal sealed class HttpTransport : IDisposable
 
             var statusCode = (int)response.StatusCode;
             var errorBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            var detail = ExtractErrorDetail(errorBody);
+            var (detail, code) = ExtractError(errorBody);
             var retryAfter = GetRetryAfter(response);
             response.Dispose();
-            lastError = ClassifyError(statusCode, detail, retryAfter);
+            lastError = ClassifyError(statusCode, detail, retryAfter, code);
 
             if ((statusCode == 429 || statusCode >= 500) && attempt < _maxRetries)
             {
@@ -243,7 +243,7 @@ internal sealed class HttpTransport : IDisposable
         return response.Headers.TryGetValues("Retry-After", out var values) ? values.FirstOrDefault() : null;
     }
 
-    private static string ExtractErrorDetail(string body)
+    private static (string Detail, string? Code) ExtractError(string body)
     {
         if (!string.IsNullOrEmpty(body))
         {
@@ -254,17 +254,31 @@ internal sealed class HttpTransport : IDisposable
                 if (root.ValueKind == JsonValueKind.Object)
                 {
                     if (root.TryGetProperty("error", out var errorEl) &&
-                        errorEl.ValueKind == JsonValueKind.Object &&
-                        errorEl.TryGetProperty("message", out var msgEl) &&
-                        msgEl.ValueKind == JsonValueKind.String)
+                        errorEl.ValueKind == JsonValueKind.Object)
                     {
-                        return msgEl.GetString() ?? "unknown error";
+                        string? code = null;
+                        if (errorEl.TryGetProperty("code", out var codeEl) &&
+                            codeEl.ValueKind == JsonValueKind.String)
+                        {
+                            code = codeEl.GetString();
+                        }
+
+                        if (errorEl.TryGetProperty("message", out var msgEl) &&
+                            msgEl.ValueKind == JsonValueKind.String)
+                        {
+                            return (msgEl.GetString() ?? "unknown error", code);
+                        }
+
+                        if (code != null)
+                        {
+                            return (code, code);
+                        }
                     }
 
                     if (root.TryGetProperty("detail", out var detailEl) &&
                         detailEl.ValueKind == JsonValueKind.String)
                     {
-                        return detailEl.GetString() ?? "unknown error";
+                        return (detailEl.GetString() ?? "unknown error", null);
                     }
                 }
             }
@@ -276,15 +290,15 @@ internal sealed class HttpTransport : IDisposable
 
         if (string.IsNullOrEmpty(body))
         {
-            return "unknown error";
+            return ("unknown error", null);
         }
 
-        return body.Length > 500 ? body[..500] : body;
+        return (body.Length > 500 ? body[..500] : body, null);
     }
 
-    private static AiUtilsException ClassifyError(int statusCode, string detail, string? retryAfter)
+    private static AiUtilsException ClassifyError(int statusCode, string detail, string? retryAfter, string? code)
     {
-        return statusCode switch
+        AiUtilsException exception = statusCode switch
         {
             401 => new AuthenticationException(detail),
             402 => new InsufficientDtException(detail),
@@ -293,6 +307,8 @@ internal sealed class HttpTransport : IDisposable
             502 or 503 => new ProviderException(detail, statusCode),
             _ => new ApiException(detail, statusCode),
         };
+        exception.Code = code;
+        return exception;
     }
 
     public void Dispose()

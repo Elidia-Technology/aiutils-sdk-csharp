@@ -11,6 +11,9 @@ public class AiUtilsException : Exception
     /// <summary>The raw error detail extracted from the API response body.</summary>
     public string ApiMessage { get; }
 
+    /// <summary>The machine-readable <c>error.code</c> from the API response body, if present (e.g. <c>invalid_parameters</c>).</summary>
+    public string? Code { get; internal set; }
+
     public AiUtilsException(string message, int statusCode)
         : base(FormatMessage(message, statusCode))
     {
