@@ -4,8 +4,11 @@
 
 ## Install
 
+> The package is not published to NuGet yet — install from the GitHub source.
+
 ```bash
-dotnet add package AiUtils.Sdk
+git clone https://github.com/Elidia-Technology/aiutils-sdk-csharp
+dotnet add reference aiutils-sdk-csharp/AiUtils.Sdk.csproj
 ```
 
 Requires .NET 6.0+.

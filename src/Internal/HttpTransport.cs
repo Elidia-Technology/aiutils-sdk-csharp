@@ -12,7 +12,7 @@ namespace AiUtils.Sdk.Internal;
 internal sealed class HttpTransport : IDisposable
 {
     private const string ApiVersion = "2026-07-01";
-    private const string SdkVersion = "1.0.0";
+    private const string SdkVersion = "1.2.0";
 
     private readonly HttpClient _httpClient;
     private readonly bool _ownsHttpClient;
